@@ -44,6 +44,19 @@ sampling handler may take its time while the reader keeps routing.
 (mcp-backend-stdio:close-stdio-mcp-client client)   ; EOF to the server; a :command child is reaped
 ```
 
+## Server: requests at once (0.4.0)
+
+`mcp-serve` runs each request on a thread of its own (`:dispatch :concurrent`, rpc-backend-stdio 0.6.1), so a slow `tools/call` does not hold `tools/list` or another call. Notifications run in order on one thread while requests run: `notifications/cancelled` reaches `mcp-cancel` during the call. `initialize` is a barrier: what the client pipelines after it waits for its answer. A tool that exhausts the stack is answered -32603 and serving goes on.
+
+```lisp
+(mcp-protocol:mcp-serve server)                       ; :concurrent, initialize as barrier
+(mcp-protocol:mcp-serve server :dispatch :reader)     ; the 0.3 loop, one line at a time
+(let ((*project* p))                                  ; specials the tools read on their threads
+  (mcp-protocol:mcp-serve server :bindings '(*project*)))
+```
+
+Handler threads see the standard streams and the specials named in `:bindings`, with their values on the serving thread.
+
 ## License
 
 MIT

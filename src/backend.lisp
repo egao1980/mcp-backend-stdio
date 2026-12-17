@@ -67,6 +67,12 @@
 ;;;   (the transport's write lock). A handler that exhausts the stack or heap
 ;;;   is answered -32603; serving goes on.
 
+;;; 0.5.0 (egao1980/mcp-backend-stdio#12). Each BACKEND-MCP-SERVE is one
+;;;   mcp-protocol 0.8.0 session: MCP-PROTOCOL:*MCP-SESSION* is bound to it on
+;;;   the serving thread and on every handler thread, so subscriptions, log
+;;;   level and protocol version belong to this connection; END-MCP-SESSION
+;;;   drops them when the stream ends (WITH-MCP-SESSION).
+
 (defclass stdio-mcp-backend (mcp-protocol:mcp-backend) ())
 
 (defun make-stdio-mcp-backend ()
@@ -156,11 +162,15 @@
                     :dispatch dispatch
                     :barrier-methods barrier-methods))
         (previous (mcp-protocol:mcp-server-notifier server)))
-    (setf (%serving-bindings transport) bindings
+    (setf (%serving-bindings transport) (cons 'mcp-protocol:*mcp-session* bindings)
           (mcp-protocol:mcp-server-notifier server)
           (lambda (method params)
             (rpc-protocol:rpc-notify method params :transport transport)))
-    (unwind-protect (mcp-protocol:serve-mcp server :transport transport)
+    (unwind-protect
+         ;; 0.5.0 (#12): this connection is one mcp-protocol session, keyed by
+         ;; its transport and ended with the stream
+         (mcp-protocol:with-mcp-session (server transport)
+           (mcp-protocol:serve-mcp server :transport transport))
       (setf (mcp-protocol:mcp-server-notifier server) previous))))
 
 (use-stdio-mcp-backend)

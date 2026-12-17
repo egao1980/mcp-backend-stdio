@@ -57,6 +57,10 @@ sampling handler may take its time while the reader keeps routing.
 
 Handler threads see the standard streams and the specials named in `:bindings`, with their values on the serving thread.
 
+## Sessions (0.5.0)
+
+Each `mcp-serve` is one mcp-protocol 0.8.0 session: `mcp-protocol:*mcp-session*` is bound on the serving thread and on every handler thread, so subscriptions, log level and protocol version belong to that connection. When the stream ends, `end-mcp-session` drops them. Needs mcp-protocol 0.8.0.
+
 ## License
 
 MIT

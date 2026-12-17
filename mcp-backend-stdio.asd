@@ -1,9 +1,9 @@
 (defsystem "mcp-backend-stdio"
-  :version "0.4.0"
+  :version "0.5.0"
   :description "stdio transport backend for mcp-protocol (newline JSON-RPC): a client over a child's pipes or given streams (a supervised channel unit), the server's notifications and requests routed to the client's handlers, the child's stderr, environment and directory"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "mcp-protocol" "0.4.1") (:version "rpc-backend-stdio" "0.6.1") "rpc-protocol-json")
+  :depends-on ((:version "mcp-protocol" "0.8.0") (:version "rpc-backend-stdio" "0.6.1") "rpc-protocol-json")
   :properties (:cl-repo (:ci (:with ("dissect"))))
   :serial t
   :pathname "src"

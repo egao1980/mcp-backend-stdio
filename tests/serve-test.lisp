@@ -173,3 +173,40 @@
                   (%serve-lines server (list (%initialize 1) (%call 2 "ctx"))
                                 :bindings '(*request-context*)))))
       (ok (equal "BOUND" (%text (%by-id msgs 2))) ":bindings carries the serving thread's value"))))
+
+;;; 0.5.0 (#12): one mcp-protocol 0.8.0 session per serve, dropped when the
+;;; stream ends.
+
+(deftest serve-runs-in-a-session-of-its-own
+  (let ((server (%make-server "session"))
+        (seen '())
+        (lock (bt:make-lock)))
+    (mcp-protocol:register-resource
+     server (mcp-protocol:make-mcp-resource "memo://a" :name "a" :handler (lambda (uri) uri)))
+    (%tool server "who" (lambda (args)
+                          (declare (ignore args))
+                          (bt:with-lock-held (lock)
+                            (push mcp-protocol:*mcp-session* seen))
+                          "ok"))
+    (flet ((serve-once ()
+             (%serve-lines server
+                           (list (%initialize 1) (%initialized)
+                                 (%request 2 "resources/subscribe"
+                                           (mcp-protocol:json-object "uri" "memo://a"))
+                                 (%request 3 "logging/setLevel"
+                                           (mcp-protocol:json-object "level" "error"))
+                                 (%call 4 "who")))))
+      (let ((msgs (serve-once)))
+        (ok (gethash "result" (%by-id msgs 2)) "subscribe answered")
+        (ok (gethash "result" (%by-id msgs 3)) "setLevel answered"))
+      (serve-once))
+    (ok (= 2 (length seen)))
+    (ok (every #'identity seen) "handlers run in a session, not the default one")
+    (ok (not (equal (first seen) (second seen))) "each serve has its own session")
+    (ok (every (lambda (s) (null (mcp-protocol:mcp-server-resource-subscriptions server s))) seen)
+        "the session's subscriptions are gone after the stream ends")
+    (ok (null (mcp-protocol:mcp-server-resource-subscriptions server nil))
+        "the default session was not used")
+    (ok (let ((mcp-protocol:*mcp-session* nil))
+          (mcp-protocol:log-level-enabled-p server "info"))
+        "setLevel did not reach the default session")))

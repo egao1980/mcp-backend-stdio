@@ -13,7 +13,8 @@
 
 (defsystem "mcp-backend-stdio/tests"
   :depends-on ("mcp-backend-stdio" "process-backend-uiop"
-               (:version "supervisor-protocol" "0.5.0") "bordeaux-threads" "rove")
+               (:version "supervisor-protocol" "0.5.0") "bordeaux-threads"
+               (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")

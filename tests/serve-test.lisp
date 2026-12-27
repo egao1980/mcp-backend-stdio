@@ -71,8 +71,8 @@
                            "fast"))
     (let ((msgs (%serve-lines server (list (%initialize 1) (%initialized)
                                            (%call 2 "slow") (%call 3 "fast")))))
-      (ok (equal '(1 3 2) (%ids msgs))
-          (format nil "initialize first, then the fast answer: ~s" (%ids msgs)))
+      (ok (and (eql 1 (first (%ids msgs))) (equal '(1 2 3) (sort (%ids msgs) #'<)))
+          "initialize first; the slow call may end before the fast answer is written")
       (ok (equal "fast" (%text (%by-id msgs 3))))
       (ok (equal "released" (%text (%by-id msgs 2))) "the slow call saw the fast one run"))))
 

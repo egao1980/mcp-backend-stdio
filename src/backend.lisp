@@ -90,6 +90,8 @@
                                    name version
                                    roots sampling-handler elicitation-handler
                                    log-handler progress-handler
+                                   log-level
+                                   trace-context
                                    on-tools-changed notification-hook)
   (let ((client (make-instance 'mcp-protocol:mcp-client
                                :era era
@@ -99,6 +101,8 @@
                                :sampling-handler sampling-handler
                                :elicitation-handler elicitation-handler
                                :log-handler log-handler
+                               :log-level log-level
+                               :trace-context trace-context
                                :progress-handler progress-handler
                                :on-tools-changed on-tools-changed
                                :notification-hook notification-hook)))
@@ -134,7 +138,9 @@
 
 (defclass %serving-transport (rpc-backend-stdio:stdio-rpc-transport)
   ((bindings :initform nil :accessor %serving-bindings
-             :documentation "Specials whose serving-thread values the handlers see.")))
+             :documentation "Specials whose serving-thread values the handlers see.")
+   (requester :initform nil :accessor %serving-requester
+              :documentation "MCP-PROTOCOL:*MCP-REQUESTER* of the handlers (0.7.0).")))
 
 (defmethod rpc-protocol:backend-rpc-serve :around
   ((transport %serving-transport) handler &rest args)
@@ -144,7 +150,8 @@
            (lambda (method params)
              (progv symbols values
                ;; 0.6.0 (mcp-protocol#25): what notifications/cancelled names
-               (let ((mcp-protocol:*mcp-request-id* rpc-backend-stdio:*stdio-rpc-request-id*))
+               (let ((mcp-protocol:*mcp-request-id* rpc-backend-stdio:*stdio-rpc-request-id*)
+                     (mcp-protocol:*mcp-requester* (%serving-requester transport)))
                  (funcall handler method params))))
            args)))
 
@@ -164,6 +171,11 @@
                     :barrier-methods barrier-methods))
         (previous (mcp-protocol:mcp-server-notifier server)))
     (setf (%serving-bindings transport) (cons 'mcp-protocol:*mcp-session* bindings)
+          (%serving-requester transport)
+          ;; :READER would wait for an answer it cannot read
+          (and (eq dispatch :concurrent)
+               (lambda (method params)
+                 (rpc-protocol:rpc-call method params :transport transport)))
           (mcp-protocol:mcp-server-notifier server)
           (lambda (method params)
             (rpc-protocol:rpc-notify method params :transport transport)))

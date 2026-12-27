@@ -140,12 +140,13 @@
   ((transport %serving-transport) handler &rest args)
   (let* ((symbols (%serving-bindings transport))
          (values (mapcar #'symbol-value symbols)))
-    (if symbols
-        (apply #'call-next-method transport
-               (lambda (method params)
-                 (progv symbols values (funcall handler method params)))
-               args)
-        (call-next-method))))
+    (apply #'call-next-method transport
+           (lambda (method params)
+             (progv symbols values
+               ;; 0.6.0 (mcp-protocol#25): what notifications/cancelled names
+               (let ((mcp-protocol:*mcp-request-id* rpc-backend-stdio:*stdio-rpc-request-id*))
+                 (funcall handler method params))))
+           args)))
 
 (defmethod mcp-protocol:backend-mcp-serve
     ((backend stdio-mcp-backend) server &key input output

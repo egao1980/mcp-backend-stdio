@@ -110,6 +110,25 @@
       (ok (equal "cancelled" (%text (%by-id msgs 2)))
           "MCP-CANCEL ran while tools/call was running"))))
 
+(deftest serve-cancel-reaches-the-running-tool
+  ;; 0.6.0 (mcp-protocol#25): no server class needed; the pipelined cancel counts too
+  (dolist (id '(2 "two"))
+    (let ((server (%make-server "cancel-token")))
+      (%tool server "slow" (lambda (args)
+                             (declare (ignore args))
+                             (if (%wait-for #'mcp-protocol:mcp-request-cancelled-p) "cancelled" "timed out")))
+      (%tool server "other" (lambda (args)
+                              (declare (ignore args))
+                              (if (%wait-for #'mcp-protocol:mcp-request-cancelled-p 0.5) "cancelled" "done")))
+      (let ((msgs (%serve-lines server
+                                (list (%initialize 1) (%initialized) (%call id "slow") (%call 3 "other")
+                                      (rpc-protocol:encode-notification
+                                       "notifications/cancelled"
+                                       (mcp-protocol:json-object "requestId" id "reason" "user"))))))
+        (ok (equal "cancelled" (%text (find id msgs :key (lambda (m) (gethash "id" m)) :test #'equal)))
+            (format nil "id ~S" id))
+        (ok (equal "done" (%text (%by-id msgs 3))) "the other call runs on")))))
+
 (defclass slow-initialize-server (mcp-protocol:mcp-server)
   ((initialized-p :initform nil :accessor initialized-p)))
 

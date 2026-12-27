@@ -61,6 +61,10 @@ Handler threads see the standard streams and the specials named in `:bindings`, 
 
 Each `mcp-serve` is one mcp-protocol 0.8.0 session: `mcp-protocol:*mcp-session*` is bound on the serving thread and on every handler thread, so subscriptions, log level and protocol version belong to that connection. When the stream ends, `end-mcp-session` drops them. Needs mcp-protocol 0.8.0.
 
+## Cancelled requests (0.6.0)
+
+Each request's id is bound to `mcp-protocol:*mcp-request-id*`, so `notifications/cancelled` cancels the token of the running tool (`mcp-protocol:mcp-request-cancelled-p`, `check-mcp-cancelled`, `*mcp-cancel-token*`; mcp-protocol 0.12.0). It needs `:dispatch :concurrent`, the default: with `:reader` the cancel is read after the call has ended.
+
 ## License
 
 MIT

@@ -90,6 +90,8 @@
                                    name version
                                    roots sampling-handler elicitation-handler
                                    log-handler progress-handler
+                                   log-level
+                                   trace-context
                                    on-tools-changed notification-hook)
   (let ((client (make-instance 'mcp-protocol:mcp-client
                                :era era
@@ -99,6 +101,8 @@
                                :sampling-handler sampling-handler
                                :elicitation-handler elicitation-handler
                                :log-handler log-handler
+                               :log-level log-level
+                               :trace-context trace-context
                                :progress-handler progress-handler
                                :on-tools-changed on-tools-changed
                                :notification-hook notification-hook)))

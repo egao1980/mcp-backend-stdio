@@ -229,3 +229,44 @@
     (ok (let ((mcp-protocol:*mcp-session* nil))
           (mcp-protocol:log-level-enabled-p server "info"))
         "setLevel did not reach the default session")))
+
+;;; 0.7.0 (mcp-protocol#39): a 2025-11-25 client is sent the question
+
+(defun %asking-tool (server)
+  (%tool server "ask"
+         (lambda (args)
+           (declare (ignore args))
+           (if (mcp-protocol:mcp-client-can-p "elicitation")
+               (gethash "action" (mcp-protocol:request-elicitation
+                                  (mcp-protocol:make-mcp-elicit-request "Sure?")))
+               "nobody to ask")))
+  server)
+
+(defun %ask-over-pipes (dispatch elicitation-handler)
+  "The text a legacy client gets from the asking tool, server and client over pipes."
+  (multiple-value-bind (server-in client-out) (rpc-backend-stdio:make-stdio-pipe)
+    (multiple-value-bind (client-in server-out) (rpc-backend-stdio:make-stdio-pipe)
+      (let* ((server (%asking-tool (%make-server "asking")))
+             (thread (bordeaux-threads:make-thread
+                      (lambda ()
+                        (mcp-protocol:backend-mcp-serve
+                         (mcp-backend-stdio:make-stdio-mcp-backend) server
+                         :input server-in :output server-out :dispatch dispatch))))
+             (client (mcp-protocol:backend-mcp-connect
+                      (mcp-backend-stdio:make-stdio-mcp-backend)
+                      :input client-in :output client-out :era :legacy :probe t
+                      :elicitation-handler elicitation-handler)))
+        (unwind-protect
+             (%tool-text (mcp-protocol:call-tool client "ask" nil :timeout 10))
+          (mcp-backend-stdio:close-stdio-mcp-client client)
+          (bordeaux-threads:join-thread thread))))))
+
+(defun %accept (request)
+  (declare (ignore request))
+  (mcp-protocol:json-object "action" "accept"))
+
+(deftest serve-asks-a-legacy-client
+  (ok (equal "accept" (%ask-over-pipes :concurrent #'%accept)))
+  (ok (equal "nobody to ask" (%ask-over-pipes :concurrent nil)))
+  (ok (equal "nobody to ask" (%ask-over-pipes :reader #'%accept))
+      "the reader is busy with the call, so an answer could not arrive"))

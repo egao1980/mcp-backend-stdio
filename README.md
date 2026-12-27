@@ -65,6 +65,10 @@ Each `mcp-serve` is one mcp-protocol 0.8.0 session: `mcp-protocol:*mcp-session*`
 
 Each request's id is bound to `mcp-protocol:*mcp-request-id*`, so `notifications/cancelled` cancels the token of the running tool (`mcp-protocol:mcp-request-cancelled-p`, `check-mcp-cancelled`, `*mcp-cancel-token*`; mcp-protocol 0.12.0). It needs `:dispatch :concurrent`, the default: with `:reader` the cancel is read after the call has ended.
 
+## Asking an older client (0.7.0)
+
+In a session before 2026-07-28, `mcp-protocol:request-elicitation`, `request-sampling` and `request-roots` in a tool send the client a JSON-RPC request and wait for its answer (mcp-protocol 0.13.0, `*mcp-requester*`). `(mcp-protocol:mcp-client-can-p "elicitation")` is true when the client declared the capability. It needs `:dispatch :concurrent`, the default: with `:reader` the answer could not be read, and `mcp-client-can-p` is NIL. The wait ends with the answer or the connection; a cancelled call waits on.
+
 ## License
 
 MIT
